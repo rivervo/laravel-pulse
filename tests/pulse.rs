@@ -42,15 +42,38 @@ async fn fail() -> laravel::Result<String> {
     Err(laravel::Error::msg("Something broke"))
 }
 
-fn provider() -> PulseServiceProvider {
+/// The provider, whose `viewPulse` gate allows requests with the `header` header.
+fn provider(header: &'static str) -> PulseServiceProvider {
     PulseServiceProvider::new()
         .user::<User>()
-        .gate(|request| Box::pin(async move { request.headers.contains_key("x-pulse") }))
+        .gate(move |request| Box::pin(async move { request.headers.contains_key(header) }))
         .detect_cpu_using(|| 42)
         .detect_memory_using(|| (8192, 2048))
 }
 
+/// Sets the request's CSP nonce from an `x-csp-nonce` header, as an application's CSP middleware
+/// would.
+#[derive(Debug, Clone, Copy)]
+struct CspNonce;
+
+impl laravel::http::Middleware for CspNonce {
+    async fn handle(
+        &self,
+        request: laravel::http::Request,
+        next: laravel::http::Next,
+    ) -> laravel::Result<laravel::http::Response> {
+        if let Some(nonce) = request.header("x-csp-nonce") {
+            laravel::view::use_csp_nonce(nonce.to_owned());
+        }
+        Ok(next.run(request).await)
+    }
+}
+
 fn configure(envs: &[(&str, &str)]) -> Application {
+    configure_gated(envs, "x-pulse")
+}
+
+fn configure_gated(envs: &[(&str, &str)], header: &'static str) -> Application {
     let mut all = vec![
         ("DATABASE_URL", "sqlite::memory:"),
         ("APP_URL", "http://localhost"),
@@ -64,7 +87,10 @@ fn configure(envs: &[(&str, &str)]) -> Application {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs(all.into_iter().map(|(key, value)| (key.to_owned(), value.to_owned())))
         .with_providers(|providers| {
-            providers.add(provider());
+            providers.add(provider(header));
+        })
+        .with_middleware(|middleware, _| {
+            middleware.append(CspNonce);
         })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
@@ -642,6 +668,63 @@ async fn clear_purges_data(app: Application) {
     assert_eq!(entries().await.len(), 1);
     app.command("pulse:purge").await.assert_successful();
     assert!(entries().await.is_empty());
+}
+
+#[laravel::test(app = app)]
+async fn the_dashboard_tags_carry_the_csp_nonce(app: Application) {
+    let response = app
+        .get("/pulse")
+        .header("x-pulse", "1")
+        .header("x-csp-nonce", "r4nd\"om<")
+        .await;
+    response.assert_ok();
+    let html = response.text();
+    let nonce = " nonce=\"r4nd&quot;om&lt;\">";
+    assert_eq!(html.matches(&format!("<style{nonce}")).count(), 1);
+    assert_eq!(html.matches(&format!("<script{nonce}")).count(), 2);
+    assert!(!html.contains("<style>"));
+    assert!(!html.contains("<script>"));
+    assert!(html.contains(&format!(
+        "<link href=\"https://fonts.bunny.net/css?family=figtree:300,400,500,600\" rel=\"stylesheet\"{} />",
+        nonce.trim_end_matches('>')
+    )));
+
+    let response = app.get("/pulse").header("x-pulse", "1").await;
+    response.assert_ok();
+    let html = response.text();
+    assert!(!html.contains("nonce"));
+    assert_eq!(html.matches("<style>").count(), 1);
+    assert_eq!(html.matches("<script>").count(), 2);
+    assert!(
+        html.contains(
+            "<link href=\"https://fonts.bunny.net/css?family=figtree:300,400,500,600\" rel=\"stylesheet\" />"
+        )
+    );
+}
+
+#[laravel::test(app = app)]
+async fn the_dashboard_has_no_inline_handlers_or_styles(app: Application) {
+    let response = app.get("/pulse").header("x-pulse", "1").await;
+    response.assert_ok();
+    let html = response.text();
+    assert!(!html.contains(" onchange="));
+    assert!(!html.contains(" style="));
+    // The cards' sort selects submit through the page's script.
+    assert!(html.contains("<select name=\"slow-queries\" data-submit-on-change "));
+    assert!(html.contains("event.target.matches('select[data-submit-on-change]')"));
+    // The Queues legend's colors are classes in the page's stylesheet.
+    assert!(html.contains("<div class=\"h-0.5 w-3 rounded-full pulse-queue-failed\"></div>Failed"));
+    assert!(html.contains(".pulse-queue-failed{background:#e11d48}"));
+    assert!(html.contains(".pulse-queue-queued{background:rgba(107,114,128,0.5)}"));
+}
+
+#[laravel::test(app = app)]
+async fn each_application_keeps_its_own_gate(app: Application) {
+    let other = configure_gated(&[], "x-other");
+    other.get("/pulse").header("x-other", "1").await.assert_ok();
+    other.get("/pulse").header("x-pulse", "1").await.assert_status(403);
+    app.get("/pulse").header("x-pulse", "1").await.assert_ok();
+    app.get("/pulse").header("x-other", "1").await.assert_status(403);
 }
 
 #[laravel::test(app = app)]

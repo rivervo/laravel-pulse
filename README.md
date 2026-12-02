@@ -87,7 +87,15 @@ PulseServiceProvider::new().gate(|request| {
 })
 ```
 
+Each application keeps its own gate, so several applications in one process (such as parallel tests) don't share it.
+
 `PulseServiceProvider::ignore_routes()` leaves the route out, so you can register `laravel_pulse::dashboard` yourself, behind the `Authorize` middleware or your own.
+
+### Content Security Policy
+
+When the request has a CSP nonce, the dashboard's `<style>` and `<script>` tags and the font stylesheet's `<link>` carry it as `nonce="..."`, as Laravel's Vite helper does for stylesheets. Without one, they have no `nonce` attribute. The nonce is Laravel Rust's per-request [`laravel::view::csp_nonce()`](https://docs.rs/laravel-rust/latest/laravel/view/fn.csp_nonce.html), which [laravel-csp](https://crates.io/crates/laravel-csp)'s middleware sets, or `laravel::view::use_csp_nonce(..)` in your own middleware. PHP's Pulse has no nonce setting.
+
+The page has no inline event handlers or `style` attributes: the cards' sort selects submit through the page's script, and the Queues card's legend colors are classes in its stylesheet. A strict policy still needs `fonts.bunny.net` in `font-src` for the Figtree font, and `data:` in `img-src` for the favicon.
 
 ### Cards
 

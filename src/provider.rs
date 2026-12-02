@@ -131,7 +131,7 @@ impl ServiceProvider for PulseServiceProvider {
         app.migrations().add(laravel::db::migrations!("database/migrations"));
         app.discover(env!("CARGO_CRATE_NAME"));
         if let Some(gate) = &self.gate {
-            crate::http::define_gate(gate.clone());
+            app.instance(crate::http::ViewPulse(gate.clone()));
         }
         let config = app.config().section::<PulseConfig>().clone();
 

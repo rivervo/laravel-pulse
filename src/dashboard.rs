@@ -275,7 +275,7 @@ fn select(query: &Query, name: &str, label: &str, options: &[(&str, &str)], sele
         );
     }
     format!(
-        r#"<form method="get" class="flex border border-gray-200 dark:border-gray-700 overflow-hidden rounded-md focus-within:ring">{hidden}<label class="px-3 border-r border-inherit bg-gray-100 dark:bg-gray-800/50 text-xs sm:text-sm text-gray-600 dark:text-gray-300 whitespace-nowrap flex items-center">{label}</label><select name="{name}" onchange="this.form.submit()" class="overflow-ellipsis w-full border-0 pl-3 pr-8 py-1 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs sm:text-sm shadow-none focus:ring-0">{choices}</select></form>"#,
+        r#"<form method="get" class="flex border border-gray-200 dark:border-gray-700 overflow-hidden rounded-md focus-within:ring">{hidden}<label class="px-3 border-r border-inherit bg-gray-100 dark:bg-gray-800/50 text-xs sm:text-sm text-gray-600 dark:text-gray-300 whitespace-nowrap flex items-center">{label}</label><select name="{name}" data-submit-on-change class="overflow-ellipsis w-full border-0 pl-3 pr-8 py-1 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs sm:text-sm shadow-none focus:ring-0">{choices}</select></form>"#,
         label = e(label),
         name = e(name),
     )
@@ -532,15 +532,26 @@ async fn usage(period: Period, query: &Query) -> laravel::Result<String> {
     .render())
 }
 
+/// The Queues card's lines: the reading, its label, and its color.
+const QUEUE_LINES: [(&str, &str, &str); 5] = [
+    ("queued", "Queued", "rgba(107,114,128,0.5)"),
+    ("processing", "Processing", "rgba(147,51,234,0.5)"),
+    ("released", "Released", "#eab308"),
+    ("processed", "Processed", "#9333ea"),
+    ("failed", "Failed", "#e11d48"),
+];
+
+/// The legend colors of the Queues card, as classes in the page's stylesheet rather than inline
+/// `style` attributes, which a Content Security Policy blocks.
+fn queue_legend_css() -> String {
+    QUEUE_LINES
+        .iter()
+        .map(|(kind, _, color)| format!(".pulse-queue-{kind}{{background:{color}}}"))
+        .collect()
+}
+
 /// `Livewire\Queues`.
 async fn queues(period: Period) -> laravel::Result<String> {
-    const LINES: [(&str, &str, &str); 5] = [
-        ("queued", "Queued", "rgba(107,114,128,0.5)"),
-        ("processing", "Processing", "rgba(147,51,234,0.5)"),
-        ("released", "Released", "#eab308"),
-        ("processed", "Processed", "#9333ea"),
-        ("failed", "Failed", "#e11d48"),
-    ];
     let graph: Graph = Pulse::graph(
         &["queued", "processing", "processed", "released", "failed"],
         Aggregate::Count,
@@ -553,10 +564,10 @@ async fn queues(period: Period) -> laravel::Result<String> {
         .collect();
     let show_connection = connections.len() > 1;
     let mut legend = String::from(r#"<div class="flex flex-wrap gap-4">"#);
-    for (_, label, color) in LINES {
+    for (kind, label, _) in QUEUE_LINES {
         let _ = write!(
             legend,
-            r#"<div class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 font-medium"><div class="h-0.5 w-3 rounded-full" style="background:{color}"></div>{label}</div>"#
+            r#"<div class="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 font-medium"><div class="h-0.5 w-3 rounded-full pulse-queue-{kind}"></div>{label}</div>"#
         );
     }
     legend.push_str("</div>");
@@ -573,7 +584,7 @@ async fn queues(period: Period) -> laravel::Result<String> {
                     .map_or(queue.as_str(), |(_, name)| name)
                     .to_owned()
             };
-            let lines: Vec<(&str, Vec<Option<f64>>)> = LINES
+            let lines: Vec<(&str, Vec<Option<f64>>)> = QUEUE_LINES
                 .iter()
                 .map(|(kind, _, color)| (*color, points(readings.get(*kind))))
                 .collect();
@@ -1031,8 +1042,16 @@ pub(crate) async fn render(query: &Query) -> laravel::Result<String> {
         slow_jobs(period, query).await?,
         requests_card(period, query, true).await?,
     ];
+    // ` nonce="..."` on the page's `<style>` and `<script>` tags when the request has a CSP nonce.
+    let nonce = laravel::view::csp_nonce()
+        .map(|nonce| format!(" nonce=\"{}\"", e(&nonce)))
+        .unwrap_or_default();
     Ok(include_str!("../resources/dashboard.html")
-        .replace("__PULSE_CSS__", include_str!("../resources/pulse.css"))
+        .replace("__PULSE_NONCE__", &nonce)
+        .replace(
+            "__PULSE_CSS__",
+            &format!("{}{}", include_str!("../resources/pulse.css"), queue_legend_css()),
+        )
         .replace("__PULSE_PERIOD__", &period_selector(query, period))
         .replace("__PULSE_CARDS__", &cards.concat()))
 }

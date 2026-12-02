@@ -2,7 +2,7 @@
 
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use laravel::http::{Middleware, Next, Request, Response};
 use laravel::routing::Router;
@@ -12,19 +12,17 @@ use crate::dashboard::{self, Query};
 /// Decides who may open the dashboard: the `viewPulse` gate.
 pub type Gate = Arc<dyn Fn(&http::request::Parts) -> Pin<Box<dyn Future<Output = bool> + Send + '_>> + Send + Sync>;
 
-static GATE: OnceLock<Gate> = OnceLock::new();
-
-pub(crate) fn define_gate(gate: Gate) {
-    let _ = GATE.set(gate);
-}
+/// The application's `viewPulse` gate, kept in its container so each application has its own.
+#[derive(Clone)]
+pub(crate) struct ViewPulse(pub(crate) Gate);
 
 /// The `viewPulse` gate: the gate given to
 /// [`PulseServiceProvider::gate`](crate::PulseServiceProvider::gate), or only in the `local`
 /// environment, as PHP's default definition.
 pub async fn view_pulse(request: &http::request::Parts) -> bool {
-    match GATE.get() {
-        Some(gate) => gate(request).await,
-        None => laravel::config().app.env.is_local(),
+    match laravel::resolve::<ViewPulse>().await {
+        Ok(gate) => (gate.0)(request).await,
+        Err(_) => laravel::config().app.env.is_local(),
     }
 }
 
