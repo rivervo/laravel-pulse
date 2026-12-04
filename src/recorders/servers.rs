@@ -15,6 +15,15 @@ fn system() -> &'static Mutex<Option<System>> {
     SYSTEM.get_or_init(Mutex::default)
 }
 
+/// The shared `System`, created on first use; `None` while sysinfo can't read this system, which
+/// then reports zero usage.
+fn shared(system: &mut Option<System>) -> Option<&mut System> {
+    if system.is_none() {
+        *system = System::new().ok();
+    }
+    system.as_mut()
+}
+
 /// The CPU usage in percent, measured since the last call.
 async fn cpu() -> i64 {
     if let Some(detect) =
@@ -25,14 +34,19 @@ async fn cpu() -> i64 {
     let first = {
         let mut system = system().lock().unwrap_or_else(PoisonError::into_inner);
         let first = system.is_none();
-        system.get_or_insert_with(System::new).refresh_cpu_usage();
+        let Some(system) = shared(&mut system) else {
+            return 0;
+        };
+        system.refresh_cpu_usage();
         first
     };
     if first {
         tokio::time::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL).await;
     }
     let mut system = system().lock().unwrap_or_else(PoisonError::into_inner);
-    let system = system.get_or_insert_with(System::new);
+    let Some(system) = shared(&mut system) else {
+        return 0;
+    };
     if first {
         system.refresh_cpu_usage();
     }
@@ -54,7 +68,9 @@ fn memory() -> (i64, i64) {
         return detect();
     }
     let mut system = system().lock().unwrap_or_else(PoisonError::into_inner);
-    let system = system.get_or_insert_with(System::new);
+    let Some(system) = shared(&mut system) else {
+        return (0, 0);
+    };
     system.refresh_memory();
     let total = i64::try_from(system.total_memory() / 1024 / 1024).unwrap_or(i64::MAX);
     let available = i64::try_from(system.available_memory() / 1024 / 1024).unwrap_or(0);
@@ -64,7 +80,9 @@ fn memory() -> (i64, i64) {
 /// The total and used megabytes of the disk holding each directory: `disk_total_space()` and
 /// `disk_free_space()`. Directories that don't exist are left out.
 fn storage(directories: &[String]) -> Vec<serde_json::Value> {
-    let disks = Disks::new_with_refreshed_list();
+    let Ok(disks) = Disks::new_with_refreshed_list() else {
+        return Vec::new();
+    };
     directories
         .iter()
         .filter_map(|directory| {
@@ -141,7 +159,7 @@ pub(crate) async fn record(event: Event<SharedBeat>) -> laravel::Result<()> {
     let server = config
         .server_name
         .clone()
-        .or_else(System::host_name)
+        .or_else(|| System::host_name().ok())
         .unwrap_or_else(|| "localhost".to_owned());
     let slug = slug(&server);
     let (memory_total, memory_used) = memory();

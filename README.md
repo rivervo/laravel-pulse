@@ -13,7 +13,7 @@
 - [Performance](#performance)
 - [Commands](#commands)
 - [Differences from PHP](#differences-from-php)
-- [Not yet ported (planned for 0.2)](#not-yet-ported-planned-for-02)
+- [Not yet ported (planned for a later release)](#not-yet-ported-planned-for-a-later-release)
 - [License](#license)
 
 ## Installation
@@ -131,7 +131,7 @@ PulseServiceProvider::new().users(|ids| async move {
 
 ### Recorders blocked by missing framework events
 
-Laravel Rust 0.1.4 doesn't dispatch the events these recorders listen to in PHP, so they can't record yet. Their settings exist, and their cards show whatever data a PHP application writes to a shared database:
+Laravel Rust 0.2 doesn't dispatch the events these recorders listen to in PHP, so they can't record yet. Their settings exist, and their cards show whatever data a PHP application writes to a shared database:
 
 - **Cache Interactions** listens to `CacheHit` and `CacheMissed`; Laravel Rust's cache dispatches no events.
 - **Slow Outgoing Requests** listens to the HTTP client's `ResponseReceived` and `ConnectionFailed`; Laravel Rust's HTTP client dispatches no events yet. An upstream change adding `laravel::http::client::events::ResponseReceived` and `ConnectionFailed` is in progress; this recorder lands once it's released.
@@ -180,7 +180,7 @@ laravel pulse:clear --type=exception   # or pulse:purge; --force in production
 - The Redis stream holds JSON in place of PHP's `serialize()`, and keys have no Redis prefix, so PHP and Rust workers don't share a stream. A whole number in `PULSE_INGEST_KEEP` keeps that many stream items.
 - MySQL and MariaDB upserts use `VALUES()`, PHP's default without `use_upsert_alias`.
 
-## Not yet ported (planned for 0.2)
+## Not yet ported (planned for a later release)
 
 - Customizing the dashboard: publishing it, card `cols`, `rows`, `expand` and `ignore-after`, custom cards and `Pulse::css()`; `PULSE_DOMAIN` and the `pulse.middleware` list.
 - The Cache Interactions, Slow Outgoing Requests and User Jobs recorders and Queues' `queued` and `processing`, once Laravel Rust dispatches their events, with the `groups` settings and `Pulse::defaultVendorCacheKeys()`.

@@ -73,6 +73,8 @@ fn configure(envs: &[(&str, &str)]) -> Application {
     configure_gated(envs, "x-pulse")
 }
 
+laravel::db::migrations!(fn migrations = "tests/database/migrations");
+
 fn configure_gated(envs: &[(&str, &str)], header: &'static str) -> Application {
     let mut all = vec![
         ("DATABASE_URL", "sqlite::memory:"),
@@ -102,7 +104,7 @@ fn configure_gated(envs: &[(&str, &str)], header: &'static str) -> Application {
                 route.get("/fail", fail);
             });
         })
-        .with_migrations(laravel::db::migrations!("tests/database/migrations"))
+        .with_migrations(migrations())
         .refresh_database()
         .create()
 }

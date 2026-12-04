@@ -1,5 +1,6 @@
 //! `Users`: the name, extra line and avatar shown for a user ID on the dashboard.
 
+use std::fmt::Write as _;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, PoisonError};
@@ -37,8 +38,14 @@ impl UserCard {
             extra: email.clone().unwrap_or_default(),
             avatar: field("avatar").unwrap_or_else(|| match &email {
                 Some(email) => format!(
-                    "https://gravatar.com/avatar/{:x}?d=mp",
-                    Sha256::digest(email.trim().to_lowercase().as_bytes())
+                    "https://gravatar.com/avatar/{}?d=mp",
+                    Sha256::digest(email.trim().to_lowercase().as_bytes()).iter().fold(
+                        String::new(),
+                        |mut hex, byte| {
+                            let _ = write!(hex, "{byte:02x}");
+                            hex
+                        }
+                    )
                 ),
                 None => "https://gravatar.com/avatar?d=mp".to_owned(),
             }),
