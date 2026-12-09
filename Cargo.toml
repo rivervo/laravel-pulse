@@ -25,7 +25,7 @@ redis = ["laravel-rust/redis"]
 [dependencies]
 laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
 axum = { version = "0.8", default-features = false }
-fancy-regex = "0.20"
+fancy-regex = "0.21"
 http = "1"
 indexmap = "2"
 md5 = "0.8"
