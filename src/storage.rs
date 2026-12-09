@@ -4,8 +4,8 @@
 use std::time::Duration;
 
 use indexmap::IndexMap;
-use laravel::db::sqlx::AssertSqlSafe;
-use laravel::db::{self, AnyConnection, AnyTransaction, Driver};
+use laravel::db::AssertSqlSafe;
+use laravel::db::{self, Connection, Driver, Transaction};
 use serde::Serialize;
 
 use crate::config::{self, PulseConfig};
@@ -80,7 +80,7 @@ enum Param {
 }
 
 impl Param {
-    fn bind(self, query: db::AnyQuery<'static>) -> db::AnyQuery<'static> {
+    fn bind(self, query: db::Query<'static>) -> db::Query<'static> {
         match self {
             Self::Int(value) => query.bind(value),
             Self::Float(value) => query.bind(value),
@@ -154,14 +154,14 @@ impl Grammar {
     }
 }
 
-fn connection() -> laravel::Result<AnyConnection> {
+fn connection() -> laravel::Result<Connection> {
     match config::get::<PulseConfig>().storage_connection {
         Some(name) => db::connection(&name),
         None => db::default_connection(),
     }
 }
 
-fn query(connection: &AnyConnection, statement: Statement) -> db::AnyQuery<'static> {
+fn query(connection: &Connection, statement: Statement) -> db::Query<'static> {
     let sql = Grammar(connection.driver()).placeholders(&statement.sql);
     statement
         .params
@@ -169,7 +169,7 @@ fn query(connection: &AnyConnection, statement: Statement) -> db::AnyQuery<'stat
         .fold(connection.query(AssertSqlSafe(sql)), |query, param| param.bind(query))
 }
 
-fn tx_query<'t>(tx: &'t mut AnyTransaction<'_>, statement: &Statement) -> db::AnyQuery<'t> {
+fn tx_query<'t>(tx: &'t mut Transaction<'_>, statement: &Statement) -> db::Query<'t> {
     let sql = Grammar(tx.driver()).placeholders(&statement.sql);
     let mut query = tx.query(AssertSqlSafe(sql));
     for param in statement.params.clone() {
@@ -486,7 +486,7 @@ pub(crate) async fn store(items: Vec<Item>) -> laravel::Result<()> {
     }
 
     connection
-        .transaction_with_attempts(3, async move |tx: &mut AnyTransaction<'_>| {
+        .transaction_with_attempts(3, async move |tx: &mut Transaction<'_>| {
             for statement in &statements {
                 tx_query(tx, statement).statement().await?;
             }

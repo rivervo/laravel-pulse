@@ -143,7 +143,7 @@ async fn aggregates(filter: &str) -> Vec<AggregateRow> {
     Pulse::ignore(async {
         db::default_connection()
             .unwrap()
-            .query(db::sqlx::AssertSqlSafe(sql))
+            .query(db::AssertSqlSafe(sql))
             .select_as::<AggregateRow>()
             .await
             .unwrap()

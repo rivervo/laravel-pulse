@@ -107,13 +107,28 @@ where
 pub(crate) type ResolveId =
     for<'a> fn(&'a http::request::Parts) -> Pin<Box<dyn Future<Output = Option<String>> + Send + 'a>>;
 
+/// The request's `Auth` for `U`. laravel-rust 0.3 made `Auth::of` crate-private, so this goes
+/// through its public extractor on a copy of the request's head (the extensions share the
+/// request's auth cache, so the user is loaded once).
+async fn auth_of<U: laravel::auth::Authenticatable>(parts: &http::request::Parts) -> Option<laravel::auth::Auth<U>> {
+    use axum::extract::FromRequestParts;
+
+    let (mut head, ()) = http::Request::new(()).into_parts();
+    head.method = parts.method.clone();
+    head.uri = parts.uri.clone();
+    head.version = parts.version;
+    head.headers = parts.headers.clone();
+    head.extensions = parts.extensions.clone();
+    laravel::auth::Auth::<U>::from_request_parts(&mut head, &()).await.ok()
+}
+
 /// The request's logged-in `U`'s ID: `ResolvesUsers::key()`.
 pub(crate) fn resolve_id<U>(parts: &http::request::Parts) -> Pin<Box<dyn Future<Output = Option<String>> + Send + '_>>
 where
     U: laravel::auth::Authenticatable + laravel::model::Model,
 {
     Box::pin(async move {
-        let auth = laravel::auth::Auth::<U>::of(parts).await.ok()?;
+        let auth = auth_of::<U>(parts).await?;
         let id = auth.id().await.ok()??;
         Some(match serde_json::to_value(id).ok()? {
             Value::String(id) => id,

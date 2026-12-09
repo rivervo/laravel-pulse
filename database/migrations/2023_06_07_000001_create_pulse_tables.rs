@@ -1,4 +1,4 @@
-use laravel::db::{AnyTransaction, Driver};
+use laravel::db::{Transaction, Driver};
 
 /// `key_hash`: a generated `md5(key)` on MySQL, MariaDB and PostgreSQL, and a plain column that
 /// Pulse fills on SQLite, as in PHP.
@@ -20,7 +20,7 @@ fn key_hash(table: &mut laravel::db::schema::Blueprint, driver: Driver) {
     }
 }
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     let driver = tx.driver();
 
     tx.schema()

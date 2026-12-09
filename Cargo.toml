@@ -1,6 +1,6 @@
 [package]
 name = "laravel-pulse"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -23,7 +23,8 @@ mysql = ["laravel-rust/database-mysql"]
 redis = ["laravel-rust/redis"]
 
 [dependencies]
-laravel-rust = { version = "0.2", default-features = false, features = ["database"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database"] }
+axum = { version = "0.8", default-features = false }
 fancy-regex = "0.20"
 http = "1"
 indexmap = "2"
@@ -35,7 +36,7 @@ sysinfo = { version = "0.40", default-features = false, features = ["system", "d
 tokio = { version = "1", features = ["rt", "macros"] }
 
 [dev-dependencies]
-laravel-rust = { version = "0.2", default-features = false, features = ["database", "database-sqlite"] }
+laravel-rust = { version = "0.3", default-features = false, features = ["database", "database-sqlite"] }
 
 [package.metadata.docs.rs]
 features = ["sqlite", "redis"]

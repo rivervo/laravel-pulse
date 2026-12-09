@@ -79,9 +79,14 @@ Application::configure()
 The dashboard is at `/pulse` (`PULSE_PATH`). As in PHP, the `viewPulse` gate lets only the `local` environment in until you define it:
 
 ```rust,ignore
+use axum::extract::FromRequestParts;
+
 PulseServiceProvider::new().gate(|request| {
     Box::pin(async move {
-        let Ok(auth) = laravel::auth::Auth::<User>::of(request).await else { return false };
+        let (mut parts, ()) = http::Request::new(()).into_parts();
+        parts.headers = request.headers.clone();
+        parts.extensions = request.extensions.clone();
+        let Ok(auth) = laravel::auth::Auth::<User>::from_request_parts(&mut parts, &()).await else { return false };
         auth.user().await.ok().flatten().is_some_and(|user| user.email == "admin@example.com")
     })
 })
