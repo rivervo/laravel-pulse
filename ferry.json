@@ -1,0 +1,18 @@
+{
+  "ports": "laravel/pulse",
+  "parity": "partial",
+  "missing": [
+    "Publishing and customizing the dashboard",
+    "Card layout options (cols, rows, expand, ignore-after)",
+    "Custom cards and Pulse::css()",
+    "PULSE_DOMAIN and the pulse.middleware list",
+    "Cache Interactions recorder",
+    "Slow Outgoing Requests recorder",
+    "User Jobs recorder",
+    "Queued and processing counts in the Queues card",
+    "Recorder groups settings and Pulse::defaultVendorCacheKeys()",
+    "Running the migration on PULSE_DB_CONNECTION",
+    "Redis ingest stream readable by PHP's pulse:work",
+    "about command details"
+  ]
+}
