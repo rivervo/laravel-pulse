@@ -4,7 +4,11 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
-- Supports laravel-rust 0.4: the requirement is now `>=0.3, <1`. Applications on laravel-rust 0.3 keep working.
+## 0.4.0 — 2026-12-17
+
+- Requires laravel-rust 0.4 (`laravel-rust = "0.4"`). Pulse uses none of the APIs 0.4 changed, so its code doesn't change. Thanks @MElkmeshi (#7). Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.4.0/docs/upgrade.md).
+- For applications whose users have ULID keys: laravel-rust 0.4 writes ULIDs in lowercase, so the user IDs Pulse records from now on (the `user_request` and `slow_user_request` keys) are lowercase while data recorded before the upgrade keeps the uppercase form. Until the old data is trimmed (`PULSE_STORAGE_KEEP`, at most 7 days), the Application Usage card can list the same user twice. The crate does not rewrite stored data.
+- Dependencies: tokio 1.54.2, indexmap 2.15 (lockfile; Dependabot #5 and #6).
 
 ## 0.3.1 — 2026-12-10
 
