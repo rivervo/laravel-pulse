@@ -4,6 +4,8 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
+- Requires laravel-rust 0.5 (`laravel-rust = "0.5"`). Pulse uses none of the APIs 0.5 changed, so its code doesn't change. Applications on laravel-rust 0.4 keep using 0.4.x. 0.5 adds none of the events the blocked recorders need (`CacheHit`, `CacheMissed`, the HTTP client's `ResponseReceived` and `ConnectionFailed`, `JobQueued`, `JobProcessing`), so they stay blocked. Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.5.0/docs/upgrade.md).
+
 ## 0.4.0 — 2026-12-17
 
 - Requires laravel-rust 0.4 (`laravel-rust = "0.4"`). Pulse uses none of the APIs 0.4 changed, so its code doesn't change. Thanks @MElkmeshi (#7). Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.4.0/docs/upgrade.md).
