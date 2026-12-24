@@ -4,7 +4,10 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
-- Requires laravel-rust 0.5 (`laravel-rust = "0.5"`). Pulse uses none of the APIs 0.5 changed, so its code doesn't change. Applications on laravel-rust 0.4 keep using 0.4.x. 0.5 adds none of the events the blocked recorders need (`CacheHit`, `CacheMissed`, the HTTP client's `ResponseReceived` and `ConnectionFailed`, `JobQueued`, `JobProcessing`), so they stay blocked. Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.5.0/docs/upgrade.md).
+## 0.5.0 — 2026-12-24
+
+- Requires laravel-rust 0.5 (`laravel-rust = "0.5"`). Pulse uses none of the APIs 0.5 changed, so its code doesn't change. Applications on laravel-rust 0.4 keep using 0.4.x. 0.5 adds none of the events the blocked recorders need (`CacheHit`, `CacheMissed`, the HTTP client's `ResponseReceived` and `ConnectionFailed`, `JobQueued`, `JobProcessing`), so they stay blocked. laravel-rust 0.5 retries a query once after a lost connection, but never inside a transaction: Pulse's aggregate upserts add to the stored values and all run in one transaction, so they can't count twice. Thanks @tpharaoh (#8). Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.5.0/docs/upgrade.md).
+- Dependencies: tokio 1.55.0, libc 0.2.192, thiserror 2.0.24, uuid 1.30.0 (lockfile).
 
 ## 0.4.0 — 2026-12-17
 
