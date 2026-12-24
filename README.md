@@ -136,7 +136,7 @@ PulseServiceProvider::new().users(|ids| async move {
 
 ### Recorders blocked by missing framework events
 
-Laravel Rust 0.4 doesn't dispatch the events these recorders listen to in PHP, so they can't record yet. Their settings exist, and their cards show whatever data a PHP application writes to a shared database:
+Laravel Rust 0.5 doesn't dispatch the events these recorders listen to in PHP, so they can't record yet. Their settings exist, and their cards show whatever data a PHP application writes to a shared database:
 
 - **Cache Interactions** listens to `CacheHit` and `CacheMissed`; Laravel Rust's cache dispatches no events.
 - **Slow Outgoing Requests** listens to the HTTP client's `ResponseReceived` and `ConnectionFailed`; Laravel Rust's HTTP client dispatches no events yet. An upstream change adding `laravel::http::client::events::ResponseReceived` and `ConnectionFailed` is in progress; this recorder lands once it's released.
