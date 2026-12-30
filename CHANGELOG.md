@@ -4,6 +4,8 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
+- Dependencies: fancy-regex 0.22 (#9).
+
 ## 0.6.0 — 2026-12-30
 
 - Requires laravel-rust 0.7 (`laravel-rust = "0.7"`). There is no release of this crate for laravel-rust 0.6; it moves straight from laravel-rust 0.5 to 0.7. Pulse uses none of the APIs 0.6 and 0.7 changed, so its code doesn't change. Its aggregate upserts are its own SQL statements (as in PHP), not laravel-rust's `upsert`, so 0.6's stricter MySQL/MariaDB upsert doesn't change them. Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.7.0/docs/upgrade.md).
